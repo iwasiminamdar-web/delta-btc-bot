@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Delta BTCUSD Paper Bot</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--muted:#91a0b7;--text:#eef4ff;--line:#26344b;--green:#37d69a;--red:#ff6b78;--blue:#72a7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1220,#111b2c);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 15px 44px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:21px;margin:0}.sub,.muted{color:var(--muted);font-size:12px}.pill{border:1px solid #2e765f;color:var(--green);border-radius:99px;padding:6px 10px;font-size:11px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{background:rgba(18,29,48,.96);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:11px}
+.metric{font-size:22px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.label{color:var(--muted);font-size:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.price{font-size:29px;font-weight:800;letter-spacing:-1px}.positive{color:var(--green)}.negative{color:var(--red)}
+button{border:0;border-radius:12px;padding:12px 15px;font-weight:700;font-size:14px;background:var(--blue);color:#071326;cursor:pointer}
+button.secondary{background:#263650;color:var(--text)}button.danger{background:#542b38;color:#ffdce1}button:disabled{opacity:.45}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{font-weight:700}.bar{height:7px;background:#27364e;border-radius:10px;overflow:hidden;margin-top:9px}.bar span{display:block;height:100%;background:var(--green);width:0}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:9px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+.notice{font-size:12px;line-height:1.5;color:#c5d0e1;background:#17263a;border-radius:12px;padding:12px}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:18px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><div><h1>BTCUSD Swing Paper Bot</h1><div class="sub">Android-ready demo · 4-hour strategy</div></div><span class="pill">PAPER ONLY</span></div>
+<section class="card">
+ <div class="row"><div><div class="label">BTC reference price · USD</div><div class="price" id="price">Loading…</div><div class="muted" id="updated">Connecting to public market data</div></div><div style="text-align:right"><div class="label">Bot state</div><div class="status positive" id="botState">RUNNING</div><div class="muted" id="signal">Waiting for candles</div></div></div>
+ <div class="controls"><button id="toggle">Pause bot</button><button class="secondary" id="refresh">Refresh price</button><button class="danger" id="reset">Reset paper account</button></div>
+</section>
+<div class="grid">
+ <section class="card"><div class="label">Starting balance</div><div class="metric">₹500</div></section>
+ <section class="card"><div class="label">Paper equity</div><div class="metric" id="equity">₹500.00</div></section>
+ <section class="card"><div class="label">Realized P/L</div><div class="metric" id="pnl">₹0.00</div></section>
+ <section class="card"><div class="label">Open position</div><div class="metric" id="position">None</div></section>
+</div>
+<section class="card">
+ <div class="row"><strong>Strategy settings</strong><span class="muted">Swing · 2–7 days</span></div>
+ <div class="grid" style="margin-top:12px">
+  <div><div class="label">Indicators</div><b>EMA 20 / EMA 50</b></div>
+  <div><div class="label">Confirmation</div><b>RSI 14</b></div>
+  <div><div class="label">Stop loss</div><b>2% from entry</b></div>
+  <div><div class="label">Take profit</div><b>4% from entry</b></div>
+ </div>
+ <p class="muted">Paper sizing: up to ₹250 notional at 1× exposure; planned stop risk about ₹5 before fees/slippage. A position is closed at stop, target, opposite signal, or 7 days.</p>
+ <div class="row"><span class="label">Signal confidence is not a win probability</span><b id="indicators">EMA — · RSI —</b></div>
+</section>
+<section class="card">
+ <div class="row"><strong>Current paper position</strong><span class="muted" id="positionAge">No open trade</span></div>
+ <div id="positionDetails" class="muted" style="margin-top:10px">The bot will simulate entries when its rules are met.</div>
+</section>
+<section class="card">
+ <div class="row"><strong>Trade history</strong><span class="muted" id="tradeCount">0 trades</span></div>
+ <div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Side</th><th>Entry → Exit</th><th>Net P/L</th><th>Reason</th></tr></thead><tbody id="history"><tr><td colspan="4" class="muted">No completed paper trades yet.</td></tr></tbody></table></div>
+</section>
+<div class="notice"><b>Important:</b> This is a paper-trading simulator, not connected to Delta Exchange and it never places real orders. It uses public BTC/USD reference prices and an illustrative 1× position model; actual Delta BTCUSD contract sizing, fees, funding, margin and INR conversion can differ. It is not evidence that a strategy is profitable. Keep API keys out of this app.</div>
+<footer>Market data: CoinGecko public API · Demo only · No financial advice</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const START=500, NOTIONAL=250, STOP=.02, TARGET=.04, MAX_MS=7*24*60*60*1000;
+let state={running:true,balance:START,position:null,history:[],lastBar:0,lastSignal:"WAIT"};
+let candles=[],lastPrice=0;
+try{const saved=JSON.parse(localStorage.getItem("deltaPaperBotV1"));if(saved)state={...state,...saved}}catch(e){}
+function save(){localStorage.setItem("deltaPaperBotV1",JSON.stringify(state))}
+function money(n){return "₹"+Number(n).toFixed(2)}
+function fmt(n){return "$"+Number(n).toLocaleString("en-US",{maximumFractionDigits:2})}
+function ema(values,p){let k=2/(p+1),out=[];values.forEach((v,i)=>out.push(i?v*k+out[i-1]*(1-k):v));return out}
+function rsi(v,p=14){if(v.length<=p)return 50;let g=0,l=0;for(let i=v.length-p;i<v.length;i++){let d=v[i]-v[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+(g/p)/(l/p))}
+function barsFromHourly(data){let out=[];for(let i=0;i+3<data.length;i+=4){let chunk=data.slice(i,i+4);out.push({t:chunk[0][0],c:chunk[3][1]})}return out}
+function signalFor(bars){let closes=bars.map(x=>x.c);if(closes.length<55)return {side:"WAIT",e20:0,e50:0,r:50};let e20=ema(closes,20).at(-1),e50=ema(closes,50).at(-1),r=rsi(closes);let side=e20>e50&&r>=50&&r<=70?"LONG":e20<e50&&r>=30&&r<=50?"SHORT":"WAIT";return {side,e20,e50,r}}
+async function load(){$("updated").textContent="Refreshing market data…";try{
+ const res=await fetch("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=30&interval=hourly",{cache:"no-store"});
+ if(!res.ok)throw Error("Market data unavailable ("+res.status+")");
+ const data=await res.json();candles=barsFromHourly(data.prices||[]);if(candles.length<55)throw Error("Not enough candles yet");
+ lastPrice=(data.prices||[]).at(-1)[1];$("price").textContent=fmt(lastPrice);$("updated").textContent="Updated "+new Date().toLocaleTimeString();
+ processBot();render();
+ }catch(e){$("updated").textContent=e.message+" · Try again later";render()}}
+function processBot(){if(!candles.length)return;const sig=signalFor(candles),bar=candles.at(-1);$("indicators").textContent=`EMA20 ${fmt(sig.e20)} · EMA50 ${fmt(sig.e50)} · RSI ${sig.r.toFixed(1)}`;$("signal").textContent=sig.side==="WAIT"?"No entry signal":sig.side+" signal";
+ if(!state.running)return;
+ let p=state.position,now=Date.now();
+ if(p){let move=(lastPrice-p.entry)/p.entry*(p.side==="LONG"?1:-1),reason=null;if(move<=-STOP)reason="Stop loss";else if(move>=TARGET)reason="Take profit";else if(now-p.opened>=MAX_MS)reason="7-day time exit";else if(sig.side!=="WAIT"&&sig.side!==p.side)reason="Opposite signal";if(reason)closePosition(lastPrice,reason)}
+ if(!state.position&&sig.side!=="WAIT"&&bar.t!==state.lastBar){openPosition(sig.side,lastPrice,now);state.lastBar=bar.t}
+ state.lastSignal=sig.side;save()}
+function openPosition(side,price,now){state.position={side,entry:price,opened:now,notional:NOTIONAL,units:NOTIONAL/price};save()}
+function closePosition(price,reason){let p=state.position;if(!p)return;let raw=(price-p.entry)*(p.side==="LONG"?1:-1)*p.units;let net=raw;state.balance+=net;state.history.unshift({side:p.side,entry:p.entry,exit:price,pnl:net,reason,at:Date.now()});state.history=state.history.slice(0,30);state.position=null;save()}
+function render(){let p=state.position,unreal=0;if(p&&lastPrice)unreal=(lastPrice-p.entry)*(p.side==="LONG"?1:-1)*p.units;
+ $("equity").textContent=money(state.balance+unreal);$("pnl").textContent=money(state.balance-START);$("pnl").className="metric "+(state.balance>=START?"positive":"negative");
+ $("position").textContent=p?p.side:"None";$("botState").textContent=state.running?"RUNNING":"PAUSED";$("botState").className="status "+(state.running?"positive":"negative");$("toggle").textContent=state.running?"Pause bot":"Resume bot";
+ $("positionAge").textContent=p?"Opened "+new Date(p.opened).toLocaleString():"No open trade";
+ $("positionDetails").textContent=p?`${p.side} · Entry ${fmt(p.entry)} · Mark ${fmt(lastPrice)} · Stop ${fmt(p.entry*(p.side==="LONG"?.98:1.02))} · Target ${fmt(p.entry*(p.side==="LONG"?1.04:.96))} · Unrealized ${money(unreal)}`:"The bot will simulate entries when its rules are met.";
+ $("tradeCount").textContent=state.history.length+" completed trades";
+ $("history").innerHTML=state.history.length?state.history.map(t=>`<tr><td class="${t.side==="LONG"?"positive":"negative"}">${t.side}</td><td>${fmt(t.entry)} → ${fmt(t.exit)}</td><td class="${t.pnl>=0?"positive":"negative"}">${money(t.pnl)}</td><td>${t.reason}</td></tr>`).join(""):'<tr><td colspan="4" class="muted">No completed paper trades yet.</td></tr>';
+}
+$("toggle").onclick=()=>{state.running=!state.running;save();render()};
+$("refresh").onclick=load;
+$("reset").onclick=()=>{if(confirm("Erase paper balance and trade history?")){state={running:true,balance:START,position:null,history:[],lastBar:0,lastSignal:"WAIT"};save();render();load()}};
+render();load();setInterval(load,15*60*1000);
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
